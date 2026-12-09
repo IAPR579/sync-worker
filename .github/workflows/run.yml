@@ -1,0 +1,40 @@
+name: run
+
+on:
+  schedule:
+    - cron: "50 9 * * *"
+    - cron: "25 15 * * *"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        required: true
+        default: "10"
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: prepare
+        env: { K: "${{ secrets.SCRIPT_KEY }}" }
+        run: |
+          mkdir w && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in payload.bin | tar xzf - -C w
+      - name: run
+        working-directory: w
+        run: python live.py --db o.db --minutes ${{ inputs.minutes || 335 }} > /dev/null 2>&1 || true
+      - name: seal
+        working-directory: w
+        env: { K: "${{ secrets.SCRIPT_KEY }}" }
+        run: |
+          gzip -c o.db | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:K -out "../$(date -u +%Y%m%d%H%M).bin"
+      - name: publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view out >/dev/null 2>&1 || gh release create out --title out --notes ""
+          gh release upload out ./2*.bin --clobber
