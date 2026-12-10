@@ -24,6 +24,7 @@ jobs:
       - name: prepare
         env: { K: "${{ secrets.SCRIPT_KEY }}" }
         run: |
+          export K="$(printf '%s' "$K" | tr -d '[:space:]')"
           mkdir w && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in payload.bin | tar xzf - -C w
       - name: run
         working-directory: w
@@ -32,6 +33,7 @@ jobs:
         working-directory: w
         env: { K: "${{ secrets.SCRIPT_KEY }}" }
         run: |
+          export K="$(printf '%s' "$K" | tr -d '[:space:]')"
           gzip -c o.db | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:K -out "../$(date -u +%Y%m%d%H%M).bin"
       - name: publish
         env: { GH_TOKEN: "${{ github.token }}" }
