@@ -1,0 +1,38 @@
+name: jour
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: prepare
+        env: { K: "${{ secrets.SCRIPT_KEY }}" }
+        run: |
+          export K="$(printf '%s' "$K" | tr -d '[:space:]' | sed 's/\.$//')"
+          mkdir w && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in payload.bin | tar xzf - -C w
+      - name: run
+        working-directory: w
+        run: python collector.py --db j.db --no-raw collect --start "${{ inputs.date }}" --end "${{ inputs.date }}" > /dev/null 2>&1 || true
+      - name: seal
+        working-directory: w
+        env: { K: "${{ secrets.SCRIPT_KEY }}" }
+        run: |
+          export K="$(printf '%s' "$K" | tr -d '[:space:]' | sed 's/\.$//')"
+          gzip -c j.db | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:K -out "../j-${{ inputs.date }}.bin"
+      - name: publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view jour >/dev/null 2>&1 || gh release create jour --title jour --notes ""
+          gh release upload jour ./j-*.bin --clobber
