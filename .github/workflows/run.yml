@@ -1,6 +1,8 @@
 name: run
 
 on:
+  schedule:
+    - cron: "40 8 * * *"
   workflow_dispatch:
     inputs:
       minutes:
@@ -44,7 +46,7 @@ jobs:
           gh release upload out ./2*.bin --clobber
   p2:
     needs: p1
-    if: ${{ inputs.blocs >= 2 }}
+    if: ${{ github.event_name == 'schedule' || inputs.blocs >= 2 }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
@@ -72,7 +74,7 @@ jobs:
           gh release upload out ./2*.bin --clobber
   p3:
     needs: p2
-    if: ${{ inputs.blocs >= 3 }}
+    if: ${{ github.event_name == 'schedule' || inputs.blocs >= 3 }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
