@@ -3,6 +3,7 @@ name: run
 on:
   schedule:
     - cron: "40 8 * * *"
+    - cron: "10 10 * * *"
   workflow_dispatch:
     inputs:
       minutes:
@@ -18,7 +19,21 @@ permissions:
 concurrency: { group: run, cancel-in-progress: false }
 
 jobs:
+  garde:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.v.outputs.go }}
+    steps:
+      - id: v
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo go=1 >> $GITHUB_OUTPUT; exit 0; fi
+          J=$(date -u +%Y-%m-%d)
+          N=$(gh api "repos/${{ github.repository }}/actions/workflows/run.yml/runs?created=$J&per_page=20" --jq "[.workflow_runs[]|select(.id != ${{ github.run_id }})]|length")
+          if [ "$N" = "0" ]; then echo go=1 >> $GITHUB_OUTPUT; else echo go=0 >> $GITHUB_OUTPUT; fi
   p1:
+    needs: garde
+    if: ${{ needs.garde.outputs.go == '1' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
