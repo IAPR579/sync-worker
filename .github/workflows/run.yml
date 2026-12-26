@@ -2,8 +2,7 @@ name: run
 
 on:
   schedule:
-    - cron: "40 8 * * *"
-    - cron: "10 10 * * *"
+    - cron: "17 4-12 * * *"
   workflow_dispatch:
     inputs:
       minutes:
